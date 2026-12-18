@@ -11,7 +11,7 @@ client = OpenAI(
 )
 q=input("Enter your question :")
 response = client.chat.completions.create(
-    model="gemini-4-hydrogen",
+    model="gemini-3.6-flash",
     messages=[
         {
 

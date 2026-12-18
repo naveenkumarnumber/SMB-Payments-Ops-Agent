@@ -31,3 +31,42 @@
 11. **Safety:** Reminder emails are saved as pending drafts. They are never automatically sent.
 
 12. **Final Result:** Built a payments operations agent that identifies overdue invoices and prepares reminder drafts for human approval.
+# Day 3 - RAG over Policy Documents
+
+## What I learned
+
+1. RAG retrieves relevant document information
+   before generating an answer.
+
+2. Embeddings convert text into numerical vectors
+   that represent semantic meaning.
+
+3. Chunking divides large documents into smaller
+   pieces with overlap.
+
+4. pgvector stores embeddings in PostgreSQL
+   and supports similarity search.
+
+5. The search_policy tool retrieves relevant
+   chunks and provides source information.
+
+## Experiments
+
+- Tested different chunk sizes.
+- Compared top-k values.
+- Tested off-topic questions.
+- Checked whether citations matched the source.
+
+## Problems faced
+
+- Write the actual errors you encountered.
+
+## Solutions
+
+- Write how you fixed each problem.
+
+## Improvements
+
+- Better chunking.
+- Improved retrieval.
+- Stronger grounding instructions.

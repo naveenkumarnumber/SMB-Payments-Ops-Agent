@@ -30,7 +30,7 @@ Status: Unpaid
 
 try:
     response = client.beta.chat.completions.parse(
-        model="gemini-4-hydrogen",
+        model="gemini-3.6-flash",
         messages=[
             {
                 "role": "system",

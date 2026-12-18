@@ -67,7 +67,7 @@ messages = [
 
 # 5. Ask Gemini
 response = client.chat.completions.create(
-    model="gemini-4-hydrogen",
+    model="gemini-3.6-flash",
     messages=messages,
     tools=tools,
     tool_choice="auto",

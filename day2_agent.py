@@ -14,6 +14,9 @@ from tools import (
 )
 
 from database import supabase
+from rag import search_policy
+
+
 
 
 # =====================================
@@ -37,6 +40,11 @@ client = OpenAI(
 MODEL = "gemini-3-flash-preview"
 
 MAX_STEPS = 8
+
+
+# =====================================
+# 2. DEFINE AVAILABLE TOOLS
+# =====================================
 
 
 # =====================================
@@ -113,9 +121,32 @@ tool_definitions = [
                 ]
             }
         }
+    },
+
+    {
+        "type": "function",
+        "function": {
+            "name": "search_policy",
+            "description": (
+                "Search company policy documents for rules about "
+                "payment terms, late fees, disputes, GST invoices "
+                "and refunds."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The policy question to search for."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
     }
 
 ]
+
 
 
 # =====================================
@@ -130,7 +161,9 @@ available_tools = {
 
     "get_payment_status": get_payment_status,
 
-    "draft_reminder": draft_reminder
+    "draft_reminder": draft_reminder,
+
+    "search_policy": search_policy
 
 }
 
@@ -215,6 +248,12 @@ def run_agent(question):
             10. Never mark invoices as paid.
             11. Explain your results clearly.
             12. If information is missing, explain it.
+            13. Use search_policy for questions about company policies.
+            14. For late fee decisions, check invoice details and payment
+            status using database tools, and retrieve the relevant policy.
+            15. Cite the policy filename when using retrieved policy information.
+            16. Answer policy questions only from retrieved policy documents.
+            17. If the policy documents do not contain the answer, say so.
 
             Always use the available tools when database
             information is required.
