@@ -37,7 +37,7 @@ client = OpenAI(
 # )
 
 # MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
-MODEL = "gemini-3-flash-preview"
+MODEL = "gemini-3.5-flash-lite"
 
 MAX_STEPS = 8
 

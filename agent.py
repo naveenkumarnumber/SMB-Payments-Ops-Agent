@@ -67,7 +67,7 @@ messages = [
 
 # 5. Ask Gemini
 response = client.chat.completions.create(
-    model="gemini-3.6-flash",
+    model="gemini-3.5-flash-lite",
     messages=messages,
     tools=tools,
     tool_choice="auto",
@@ -108,7 +108,7 @@ if message.tool_calls:
 
     # 9. Ask Gemini for the final answer
     final_response = client.chat.completions.create(
-        model="gemini-4-hydrogen",
+        model="gemini-3.5-flash-lite",
         messages=messages,
         temperature=0.1
     )

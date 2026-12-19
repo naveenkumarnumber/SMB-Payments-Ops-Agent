@@ -3,7 +3,11 @@ from database import supabase
 from datetime import date
 
 
+# 1. Get invoice details
 def get_invoice(invoice_id):
+    if not isinstance(invoice_id, int) or invoice_id <= 0:
+        return {"error": "Invalid invoice ID"}
+
     result = (
         supabase.table("invoices")
         .select("*")
@@ -17,6 +21,7 @@ def get_invoice(invoice_id):
     return result.data[0]
 
 
+# 2. Get payment status
 def get_payment_status(invoice_id):
     invoice = get_invoice(invoice_id)
 
@@ -32,7 +37,7 @@ def get_payment_status(invoice_id):
 
     paid = sum(
         float(p["amount_paid"])
-        for p in payments.data
+        for p in (payments.data or [])
     )
 
     total = float(invoice["amount"])
@@ -42,11 +47,12 @@ def get_payment_status(invoice_id):
         "invoice_id": invoice_id,
         "total": total,
         "paid": paid,
-        "remaining": remaining
+        "remaining": round(remaining, 2)
     }
 
 
-def list_overdue_invoices():
+# 3. List overdue invoices grouped by customer
+def list_overdue_invoices(threshold=10000):
     today = date.today()
 
     invoices = (
@@ -57,10 +63,17 @@ def list_overdue_invoices():
         .execute()
     )
 
-    overdue = []
+    customers = {}
 
-    for invoice in invoices.data:
-        payment = get_payment_status(invoice["invoice_id"])
+    for invoice in (invoices.data or []):
+        invoice_id = invoice["invoice_id"]
+        customer_id = invoice["customer_id"]
+
+        # Calculate actual outstanding balance
+        payment = get_payment_status(invoice_id)
+
+        if "error" in payment:
+            continue
 
         remaining = payment["remaining"]
 
@@ -68,40 +81,87 @@ def list_overdue_invoices():
             continue
 
         days = (
-            today -
-            date.fromisoformat(invoice["due_date"])
+            today - date.fromisoformat(invoice["due_date"])
         ).days
 
-        customer = (
-            supabase.table("customers")
-            .select("*")
-            .eq("customer_id", invoice["customer_id"])
-            .execute()
-        )
+        # Fetch customer details once
+        if customer_id not in customers:
+            customer = (
+                supabase.table("customers")
+                .select("customer_id, name, email")
+                .eq("customer_id", customer_id)
+                .execute()
+            )
 
-        overdue.append({
-            "invoice_id": invoice["invoice_id"],
-            "customer_id": invoice["customer_id"],
-            "customer": customer.data[0]["name"],
-            "email": customer.data[0]["email"],
+            if not customer.data:
+                continue
+
+            customers[customer_id] = {
+                "customer_id": customer_id,
+                "customer": customer.data[0]["name"],
+                "email": customer.data[0]["email"],
+                "invoices": [],
+                "total_outstanding": 0.0
+            }
+
+        customers[customer_id]["invoices"].append({
+            "invoice_id": invoice_id,
             "outstanding": remaining,
             "days_overdue": days
         })
 
-    return overdue
+        customers[customer_id]["total_outstanding"] += remaining
+
+    # Apply threshold after customer-level aggregation
+    result = []
+
+    for customer in customers.values():
+        customer["total_outstanding"] = round(
+            customer["total_outstanding"], 2
+        )
+
+        if customer["total_outstanding"] > threshold:
+            result.append(customer)
+
+    return sorted(
+        result,
+        key=lambda x: x["total_outstanding"],
+        reverse=True
+    )
 
 
+# 4. Create payment reminder draft
 def draft_reminder(customer_id, invoice_id):
+
+    # Validate IDs
+    if (
+        not isinstance(customer_id, int)
+        or customer_id <= 0
+        or not isinstance(invoice_id, int)
+        or invoice_id <= 0
+    ):
+        return {"error": "Invalid customer or invoice ID"}
+
+    # Get invoice
     invoice = get_invoice(invoice_id)
 
     if "error" in invoice:
         return invoice
 
+    # Verify customer owns this invoice
+    if invoice["customer_id"] != customer_id:
+        return {"error": "Customer does not own this invoice"}
+
+    # Check actual payment records
     payment = get_payment_status(invoice_id)
+
+    if "error" in payment:
+        return payment
 
     if payment["remaining"] <= 0:
         return {"error": "No outstanding balance"}
 
+    # Get customer details
     customer = (
         supabase.table("customers")
         .select("*")
@@ -114,15 +174,18 @@ def draft_reminder(customer_id, invoice_id):
 
     name = customer.data[0]["name"]
 
+    # Prepare reminder message
     message = (
         f"Dear {name},\n\n"
         f"Your invoice {invoice_id} has an "
         f"outstanding balance of "
         f"Rs. {payment['remaining']:.2f}.\n\n"
         "Please arrange payment at your earliest "
-        "convenience.\n\nThank you."
+        "convenience.\n\n"
+        "Thank you."
     )
 
+    # Save draft as pending
     result = supabase.table(
         "reminder_drafts"
     ).insert({
